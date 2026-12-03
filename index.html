@@ -129,9 +129,10 @@ textarea{min-height:96px;font-size:24px;letter-spacing:.15em;resize:vertical}
   body{background:#fff}
   .screen{display:none!important}
   #sheet{display:block}
-  .ws-head{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #000;padding-bottom:4px;margin-bottom:6mm}
-  .ws-head h1{margin:0;font-size:18pt}
-  .ws-head .meta{font-size:11pt}
+  .ws-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:2mm 6mm;border-bottom:2px solid #000;padding-bottom:4px;margin-bottom:6mm}
+  .ws-head h1{margin:0;font-size:18pt;line-height:1.3;flex:1 1 auto;min-width:0}
+  .ws-head h1 .nw{white-space:nowrap}
+  .ws-head .meta{font-size:11pt;white-space:nowrap;margin-left:auto}
   .ws-char{break-inside:avoid;margin-bottom:5mm}
   .ws-steps{display:flex;flex-wrap:wrap;gap:1mm;margin-bottom:1.5mm;align-items:center;font-size:9pt}
   .ws-steps svg{width:9mm;height:9mm;border:.3mm solid #ccc}
@@ -267,7 +268,7 @@ textarea{min-height:96px;font-size:24px;letter-spacing:.15em;resize:vertical}
     <p class="site-credit">Made with <span class="site-credit__heart" aria-label="愛心">❤️</span> by
       <a href="https://cagoooo.github.io/Akai/" target="_blank" rel="noopener noreferrer" class="site-credit__author">阿凱老師</a>
       <span class="footer-school"><span class="footer-dot" aria-hidden="true">・</span>桃園市龍潭區石門國民小學</span></p>
-    <p class="version-tag">v1.0.0</p>
+    <p class="version-tag">v1.1.0</p>
   </div>
 </footer>
 </div>
@@ -288,6 +289,7 @@ textarea{min-height:96px;font-size:24px;letter-spacing:.15em;resize:vertical}
   const dataCache = {};
   const progress = JSON.parse(localStorage.getItem(PROG_KEY) || '{}');
 
+  const moeUrl = ch => `https://stroke-order.learningweb.moe.edu.tw/dictView.jsp?ID=${ch.codePointAt(0)}`;
   const isHan = c => /\p{Script=Han}/u.test(c);
   const parse = s => [...new Set([...s].filter(isHan))];
   const msg = t => { $('#msg').textContent = t; };
@@ -345,7 +347,7 @@ textarea{min-height:96px;font-size:24px;letter-spacing:.15em;resize:vertical}
       animWriter = HanziWriter.create('animT', ch, { width: size, height: size, padding: 14, strokeAnimationSpeed: 1, delayBetweenStrokes: 260, strokeColor: '#2b2420', radicalColor: '#b4432c', outlineColor: '#eee3d6', showCharacter: false, onLoadCharDataError: () => { $('#animInfo').textContent = '這個字目前沒有筆順資料。'; } });
       const data = await loadData(ch);
       if (data && chars[cur] === ch) {
-        $('#animInfo').textContent = `共 ${data.strokes.length} 畫｜部首顯示為紅色`;
+        $('#animInfo').innerHTML = `動畫共 ${data.strokes.length} 筆｜部首顯示為紅色<br>筆畫數與筆順請以<a href="${moeUrl(ch)}" target="_blank" rel="noopener noreferrer">教育部「${ch}」字頁</a>為準`;
         $('#steps').innerHTML = data.strokes.map((_, i) => glyphSVG(data, i + 1, { hi: i, ghost: '#eee3d6', grid: 'tian' })).join('');
         animWriter.animateCharacter();
       }
@@ -355,12 +357,12 @@ textarea{min-height:96px;font-size:24px;letter-spacing:.15em;resize:vertical}
       const q = encodeURIComponent(ch);
       $('#lookTitle').textContent = `查「${ch}」`;
       const data = await loadData(ch);
-      $('#lookInfo').textContent = data ? `筆順資料：共 ${data.strokes.length} 畫。讀音、部首、造詞請點下方教育部網站查詢。` : '這個字目前沒有筆順資料。';
+      $('#lookInfo').textContent = data ? `本站動畫共 ${data.strokes.length} 筆，少數字和教育部的筆畫數、筆順不同；標準請看下方教育部筆順學習網。讀音、部首、造詞請查教育部國語辭典。` : '這個字目前沒有筆順資料。';
       const m = meta();
       const issue = `https://github.com/cagoooo/hanzi-practice/issues/new?title=${encodeURIComponent(`筆順回報：「${ch}」`)}&body=${encodeURIComponent(`字：${ch}\n課本：${label(m)}\n哪一筆不同（例如：第 3 畫應該先寫…）：\n`)}`;
       $('#lookLinks').innerHTML =
         `<a href="https://dict.revised.moe.edu.tw/search.jsp?md=1&word=${q}" target="_blank" rel="noopener noreferrer">📖 教育部國語辭典：讀音、部首、造詞</a><br>` +
-        `<a href="https://stroke-order.learningweb.moe.edu.tw/" target="_blank" rel="noopener noreferrer">📏 教育部筆順學習網（標準筆順）</a><br>` +
+        `<a href="${moeUrl(ch)}" target="_blank" rel="noopener noreferrer">📏 教育部筆順學習網：「${ch}」的標準筆順</a><br>` +
         `<a href="${issue}" target="_blank" rel="noopener noreferrer">🚩 回報筆順（和教育部不一樣）</a>`;
     }
   }
@@ -446,13 +448,14 @@ textarea{min-height:96px;font-size:24px;letter-spacing:.15em;resize:vertical}
     const perRow = Math.floor(180 / cell);  // A4 可用寬約 186mm
     const m = meta();
     let html = `<div style="--cell:${cell}mm">`;
-    html += `<div class="ws-head"><h1>${label(m) || '生字練習'}｜生字練習</h1>` +
+    const esc = t => t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    html += `<div class="ws-head"><h1>${label(m) ? esc(label(m)) + '<span class="nw">｜生字練習</span>' : '<span class="nw">生字練習</span>'}</h1>` +
       ($('#showHead').checked ? '<div class="meta">____年____班　座號：____　姓名：____________</div>' : '') + '</div>';
     for (const ch of chars) {
       const data = await loadData(ch);
       html += '<div class="ws-char">';
       if (data && $('#showSteps').checked) {
-        html += `<div class="ws-steps"><b>${ch}</b>（${data.strokes.length}畫）` + data.strokes.map((_, i) => glyphSVG(data, i + 1, { hi: i })).join('') + '</div>';
+        html += `<div class="ws-steps"><b>${ch}</b>　筆順：` + data.strokes.map((_, i) => glyphSVG(data, i + 1, { hi: i })).join('') + '</div>';
       }
       const cells = [];
       cells.push(data ? glyphSVG(data, data.strokes.length, { grid }) : glyphSVG({ strokes: [] }, 0, { grid }));
